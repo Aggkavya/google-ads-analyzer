@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Google Ads Analytics Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="layout">
+      <section class="hero panel">
+        <div class="hero-copy">
+          <p class="eyebrow">Google Ads Analytics</p>
+          <h1>dashboard for performance, diagnostics, and recommendations.</h1>
+          <p id="refreshStatus" class="subtle">
+            Loading account summary and backend health.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <div class="status-row">
+            <span class="status-label">API</span>
+            <strong id="apiStatus" class="status-badge">Checking</strong>
+          </div>
+          <div class="status-row">
+            <span class="status-label">Range</span>
+            <strong id="dateRange" class="status-value">-</strong>
+          </div>
+          <div class="button-row">
+            <a id="exportCampaigns" class="button" href="/api/exports/campaigns.csv">Campaign CSV</a>
+            <a id="exportDashboard" class="button" href="/api/exports/dashboard.json">Dashboard JSON</a>
+            <a id="exportReport" class="button" href="/api/reports/client.pdf">Client PDF</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="summaryCards" class="summary-grid"></section>
+
+      <section class="content-grid">
+        <article class="panel section-span-2">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Reporting</p>
+              <h2>Campaign comparison</h2>
+            </div>
+            <p class="subtle">Spend, volume, efficiency, quality score, and pacing in one view.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Status</th>
+                  <th>Spend</th>
+                  <th>Clicks</th>
+                  <th>Conv.</th>
+                  <th>CTR</th>
+                  <th>CPA</th>
+                  <th>ROAS</th>
+                  <th>QS</th>
+                  <th>Budget Used</th>
+                </tr>
+              </thead>
+              <tbody id="campaignTable"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Trends</p>
+              <h2>Daily movement</h2>
+            </div>
+            <p class="subtle">Spend and conversions for the last 7 days.</p>
+          </div>
+          <div id="trendList" class="stack"></div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Keywords</p>
+              <h2>Keyword performance</h2>
+            </div>
+            <p class="subtle">Top performers and waste signals.</p>
+          </div>
+          <div id="keywordList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Ads</p>
+              <h2>Creative performance</h2>
+            </div>
+            <p class="subtle">Winning and replaceable ad units.</p>
+          </div>
+          <div id="adList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Budget</p>
+              <h2>Pacing</h2>
+            </div>
+            <p class="subtle">Over and under-delivery by campaign.</p>
+          </div>
+          <div id="budgetList" class="stack"></div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Segments</p>
+              <h2>Device split</h2>
+            </div>
+            <p class="subtle">Quick comparison by device.</p>
+          </div>
+          <div id="deviceList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Segments</p>
+              <h2>Geography</h2>
+            </div>
+            <p class="subtle">Regional efficiency signals.</p>
+          </div>
+          <div id="geoList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Schedule</p>
+              <h2>Hour of day</h2>
+            </div>
+            <p class="subtle">Conversion distribution.</p>
+          </div>
+          <div id="hourList" class="stack"></div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Quality</p>
+              <h2>Quality score report</h2>
+            </div>
+            <p class="subtle">Expected CTR, relevance, and landing page experience.</p>
+          </div>
+          <div id="qualityList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Account</p>
+              <h2>Account metadata</h2>
+            </div>
+            <p class="subtle">Live account identity and configuration from Google Ads.</p>
+          </div>
+          <div id="accountList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Insights</p>
+              <h2>Executive summary</h2>
+            </div>
+            <p class="subtle">Client-safe summary of account performance and focus areas.</p>
+          </div>
+          <div id="executiveSummaryList" class="stack"></div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Insights</p>
+              <h2>Underperformers</h2>
+            </div>
+            <p class="subtle">Campaigns, keywords, or ads that need intervention first.</p>
+          </div>
+          <div id="underperformerList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Insights</p>
+              <h2>Opportunities</h2>
+            </div>
+            <p class="subtle">Where budget or focus can shift for better return.</p>
+          </div>
+          <div id="opportunityList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Actions</p>
+              <h2>Recommendations</h2>
+            </div>
+            <p class="subtle">Google, rule-based, and AI-generated suggestions.</p>
+          </div>
+          <div id="recommendationList" class="stack"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Diagnostics</p>
+              <h2>Alerts</h2>
+            </div>
+            <p class="subtle">Issues worth immediate review.</p>
+          </div>
+          <div id="alertList" class="stack"></div>
+        </article>
+      </section>
+
+      <section id="feedback" class="feedback subtle" aria-live="polite"></section>
+    </main>
+
+    <template id="summaryCardTemplate">
+      <article class="summary-card panel">
+        <span class="summary-label"></span>
+        <strong class="summary-value"></strong>
+        <span class="summary-meta"></span>
+      </article>
+    </template>
+
+    <script src="/app.js"></script>
+  </body>
+  </html>

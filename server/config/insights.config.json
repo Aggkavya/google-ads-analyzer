@@ -1,0 +1,16 @@
+{
+  "ctr_threshold_search": 0.008,
+  "ctr_threshold_display": 0.002,
+  "quality_score_threshold": 4,
+  "impression_share_threshold": 0.6,
+  "wasted_spend_min": 1000.0,
+  "high_spend_keyword_min": 500.0,
+  "target_cpa_default": 60.0,
+  "schedule_analysis_window_days": 28,
+  "min_impr_for_ctr_check": 1000,
+  "device_anomaly_ratio": 0.6,
+  "location_anomaly_ratio": 0.6,
+  "keyword_cannibalization_click_share": 0.35,
+  "deepseek_enabled": true,
+  "budget_objective": "maximize_roas"
+}

@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Google Ads Insights API",
+    "_postman_id": "6b2efb56-61fc-43de-b633-4bbd35e3d9f3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/overview?customerId={{customerId}}&start={{startDate}}&end={{endDate}}&granularity=campaign",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "overview"],
+          "query": [
+            { "key": "customerId", "value": "{{customerId}}" },
+            { "key": "start", "value": "{{startDate}}" },
+            { "key": "end", "value": "{{endDate}}" },
+            { "key": "granularity", "value": "campaign" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Campaign Detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/campaign/{{campaignId}}?customerId={{customerId}}&start={{startDate}}&end={{endDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "campaign", "{{campaignId}}"],
+          "query": [
+            { "key": "customerId", "value": "{{customerId}}" },
+            { "key": "start", "value": "{{startDate}}" },
+            { "key": "end", "value": "{{endDate}}" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Generate Insights",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_cpa\": 60\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/generate?customerId={{customerId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "generate"],
+          "query": [
+            { "key": "customerId", "value": "{{customerId}}" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Recommendation Details",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/recommendations/{{insightId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "recommendations", "{{insightId}}"]
+        }
+      }
+    },
+    {
+      "name": "Apply Action",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-user-role", "value": "admin" },
+          { "key": "x-user-id", "value": "postman-admin" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"insightId\": 1,\n  \"action\": { \"action\": \"pause_entity\" }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/apply",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "apply"]
+        }
+      }
+    },
+    {
+      "name": "Client PDF Report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/insights/report?customerId={{customerId}}&start={{startDate}}&end={{endDate}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "insights", "report"],
+          "query": [
+            { "key": "customerId", "value": "{{customerId}}" },
+            { "key": "start", "value": "{{startDate}}" },
+            { "key": "end", "value": "{{endDate}}" }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "customerId", "value": "" },
+    { "key": "campaignId", "value": "" },
+    { "key": "insightId", "value": "1" },
+    { "key": "startDate", "value": "2026-02-15" },
+    { "key": "endDate", "value": "2026-03-14" }
+  ]
+}
