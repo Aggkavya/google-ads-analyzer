@@ -68,7 +68,7 @@ export function FiltersBar({ filters, onChange, onApplyFilters, onGenerate, onRe
         <h3>AI Review</h3>
       </div>
       <p class="muted">${aiSummary}</p>
-      <p class="small-note">AI writes recommendation narratives and ad copy ideas. The app still verifies them against campaign metrics before marking them as strong actions.</p>
+      <p class="small-note">AI is restricted to summarizing already-validated actions. All optimization recommendations come from deterministic rules and campaign calculations.</p>
     </section>
   `;
 

@@ -208,6 +208,7 @@ class GaService {
       `
         SELECT
           campaign.id,
+          campaign.name,
           ad_group.id,
           ad_group.name,
           ad_group_criterion.criterion_id,
@@ -234,6 +235,7 @@ class GaService {
     return rows.map((row) => ({
       customer_id: toNumber(customerId),
       campaign_id: toNumber(row.campaign?.id),
+      campaign_name: row.campaign?.name || "Campaign",
       ad_group_id: toNumber(row.adGroup?.id),
       ad_group_name: row.adGroup?.name || "Ad Group",
       keyword_id: toNumber(row.adGroupCriterion?.criterionId),
@@ -260,6 +262,7 @@ class GaService {
       `
         SELECT
           campaign.id,
+          campaign.name,
           ad_group.id,
           ad_group_ad.ad.id,
           ad_group_ad.ad.type,
@@ -283,6 +286,7 @@ class GaService {
     return rows.map((row) => ({
       customer_id: toNumber(customerId),
       campaign_id: toNumber(row.campaign?.id),
+      campaign_name: row.campaign?.name || "Campaign",
       ad_group_id: toNumber(row.adGroup?.id),
       ad_id: toNumber(row.adGroupAd?.ad?.id),
       ad_name: `${humanizeEnum(row.adGroupAd?.ad?.type)} #${row.adGroupAd?.ad?.id || ""}`.trim(),

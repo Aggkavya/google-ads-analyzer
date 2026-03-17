@@ -1,5 +1,6 @@
 const insightsModel = require("../models/insights.model");
 const optimizationEngine = require("./optimization.engine");
+const wasteDetectionEngine = require("./waste-detection.engine");
 const deepseekService = require("./deepseek.service");
 const { allowInsightApply, insightsConfig } = require("../config/env");
 const memoryStore = require("../db/memory-store");
@@ -58,6 +59,7 @@ class RecommendationsService {
 
   async generatePlan({ accountName, context }) {
     const optimizationPlan = optimizationEngine.run(context);
+    const wasteDetections = wasteDetectionEngine.run(context);
     const aiNarrative = await this.generateAiNarrative({
       accountName,
       targetCpa: context.targetCpa || insightsConfig.target_cpa_default,
@@ -70,6 +72,7 @@ class RecommendationsService {
 
     return {
       ...optimizationPlan,
+      wasteDetections,
       aiNarrative,
       aiUsage: this.buildAiUsageMeta({
         recommendations: optimizationPlan.all,
