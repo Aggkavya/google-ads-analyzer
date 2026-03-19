@@ -4,6 +4,7 @@ import { InsightsSummaryCard } from "../components/InsightsSummaryCard.js";
 import { InsightDetailPanel } from "../components/InsightDetailPanel.js";
 import { RecommendationCard } from "../components/RecommendationCard.js";
 import { MetricTrendChart } from "../components/MetricTrendChart.js";
+import { limitsReference, objectiveSheets } from "../data/toolkitData.js";
 
 function formatCurrency(value, currency = "INR") {
   return new Intl.NumberFormat("en-IN", {
@@ -17,22 +18,45 @@ function formatPercent(value) {
   return `${(Number(value || 0) * 100).toFixed(2)}%`;
 }
 
-function humanize(value) {
-  return String(value || "")
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
 function defaultFilters(currentCustomerId = "") {
   const end = new Date();
   const start = new Date();
   start.setDate(end.getDate() - 29);
   return {
     customerId: currentCustomerId,
+    objective: "sales_conversions",
     start: start.toISOString().slice(0, 10),
     end: end.toISOString().slice(0, 10),
     granularity: "campaign"
   };
+}
+
+function getStoredClientInfo() {
+  const fallback = {
+    client_name: "",
+    industry: "",
+    account_manager: "",
+    monthly_budget: ""
+  };
+
+  try {
+    const parsed = JSON.parse(localStorage.getItem("client_info") || "{}");
+    return { ...fallback, ...parsed };
+  } catch (_error) {
+    return fallback;
+  }
+}
+
+function getViewFromHash() {
+  const raw = window.location.hash.replace("#", "").trim();
+  const allowed = new Set(["dashboard", "campaigns", "waste", "recommendations", "toolkit", "reports"]);
+  return allowed.has(raw) ? raw : "dashboard";
+}
+
+function setViewHash(view) {
+  if (window.location.hash.replace("#", "") !== view) {
+    window.location.hash = view;
+  }
 }
 
 function createSection(id, title, subtitle = "") {
@@ -67,17 +91,19 @@ function createTableCard(title, columns, rows, currencyCode = "INR") {
   const header = columns.map((column) => `<th>${column.label}</th>`).join("");
   const body = rows.map((row) => `
     <tr>
-      ${columns.map((column) => {
-        let value = row[column.key];
-        if (column.format === "currency") {
-          value = formatCurrency(value, currencyCode);
-        } else if (column.format === "percent") {
-          value = formatPercent(value);
-        } else if (column.format === "number") {
-          value = Number(value || 0).toFixed(column.digits ?? 0);
-        }
-        return `<td>${value ?? "-"}</td>`;
-      }).join("")}
+      ${columns
+        .map((column) => {
+          let value = row[column.key];
+          if (column.format === "currency") {
+            value = formatCurrency(value, currencyCode);
+          } else if (column.format === "percent") {
+            value = formatPercent(value);
+          } else if (column.format === "number") {
+            value = Number(value || 0).toFixed(column.digits ?? 0);
+          }
+          return `<td>${value ?? "-"}</td>`;
+        })
+        .join("")}
     </tr>
   `).join("");
 
@@ -102,8 +128,12 @@ export function InsightsPage(root) {
     selectedCampaignId: null,
     recommendationDetail: null,
     loading: false,
-    error: ""
+    error: "",
+    activeView: getViewFromHash(),
+    clientInfo: getStoredClientInfo()
   };
+
+  let hashHandlerAttached = false;
 
   async function loadCampaign(campaignId) {
     if (!campaignId) {
@@ -137,8 +167,9 @@ export function InsightsPage(root) {
   async function inspectInsight(insight) {
     try {
       state.recommendationDetail = await insightsApi.getRecommendationDetails(insight.id);
+      state.activeView = "campaigns";
+      setViewHash("campaigns");
       render();
-      document.getElementById("ai-engine")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (error) {
       window.alert(error.message);
     }
@@ -161,7 +192,8 @@ export function InsightsPage(root) {
         customerId: state.filters.customerId,
         campaignId: state.selectedCampaignId,
         start: state.filters.start,
-        end: state.filters.end
+        end: state.filters.end,
+        objective: state.filters.objective
       });
       await loadOverview();
       state.error = "";
@@ -181,39 +213,78 @@ export function InsightsPage(root) {
     await loadOverview();
   }
 
-  function createHeader() {
+  function onClientInfoChange(next) {
+    state.clientInfo = next;
+    localStorage.setItem("client_info", JSON.stringify(next));
+    render();
+  }
+
+  function createHero() {
     const card = document.createElement("section");
     card.className = "hero-card";
+
+    const profile = state.overview?.objectiveProfile;
     card.innerHTML = `
       <div>
-        <span class="eyebrow">Performance Workspace</span>
-        <h2>${state.overview?.account?.accountName || "Google Ads Insights"}</h2>
-        <p class="muted">This workspace now produces deterministic optimization actions. AI is limited to summarizing validated actions for reporting.</p>
+        <span class="eyebrow">Professional Campaign Framework</span>
+        <h2>${state.overview?.account?.accountName || "Google Ads Master Toolkit"}</h2>
+        <p class="muted">${profile?.description || "Campaign optimization with deterministic waste detection and objective-aligned thresholds."}</p>
       </div>
       <div class="hero-meta">
         <div>
-          <span class="muted">Window</span>
+          <span class="muted">Date Range</span>
           <strong>${state.overview?.startDate || state.filters.start} to ${state.overview?.endDate || state.filters.end}</strong>
         </div>
         <div>
-          <span class="muted">Estimated Wasted Spend</span>
-          <strong>${formatCurrency(state.overview?.estimatedWastedSpend?.total, state.overview?.summary?.currencyCode || "INR")}</strong>
+          <span class="muted">Objective</span>
+          <strong>${profile?.label || "Sales / Conversions"}</strong>
         </div>
       </div>
     `;
     return card;
   }
 
-  function createCampaignSection() {
-    const section = createSection("campaigns", "Campaigns", "Click a campaign to load its full breakdown data, optimization actions, and waste analysis.");
-    const list = document.createElement("div");
-    list.className = "campaign-grid";
+  function createSummaryStrip() {
+    const summary = document.createElement("section");
+    summary.className = "summary-strip";
+    summary.append(
+      createMetricCard(
+        "Total Spend",
+        formatCurrency(state.overview.summary.totalSpend, state.overview.summary.currencyCode),
+        `${state.overview.startDate} to ${state.overview.endDate}`
+      ),
+      createMetricCard(
+        "Conversions",
+        state.overview.summary.totalConversions.toFixed(2),
+        `Avg CPA ${formatCurrency(state.overview.summary.avgCpa, state.overview.summary.currencyCode)}`
+      ),
+      createMetricCard(
+        "Estimated Wasted Spend",
+        formatCurrency(state.overview.estimatedWastedSpend?.total, state.overview.summary.currencyCode),
+        `${state.overview.wasteDetections?.length || 0} waste flags`
+      ),
+      createMetricCard(
+        "Objective Sheet",
+        state.overview.objectiveProfile?.sheet || "-",
+        state.overview.objectiveProfile?.label || ""
+      )
+    );
+    return summary;
+  }
 
+  function createCampaignGrid() {
+    const section = createSection(
+      "campaign-grid",
+      "Campaigns",
+      "Choose a campaign to inspect full metrics, waste evidence, and optimization actions."
+    );
+
+    const grid = document.createElement("div");
+    grid.className = "campaign-grid";
     (state.overview?.campaigns || []).forEach((campaign) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = `campaign-tile ${String(state.selectedCampaignId) === String(campaign.campaign_id) ? "campaign-tile-active" : ""}`;
-
       button.innerHTML = `
         <div class="campaign-tile-head">
           <div>
@@ -224,90 +295,79 @@ export function InsightsPage(root) {
         </div>
         <div class="campaign-metrics">
           <div><span class="muted">Spend</span><strong>${formatCurrency(campaign.cost, state.overview.summary.currencyCode)}</strong></div>
-          <div><span class="muted">Conversions</span><strong>${Number(campaign.conversions || 0).toFixed(2)}</strong></div>
+          <div><span class="muted">Conv</span><strong>${Number(campaign.conversions || 0).toFixed(2)}</strong></div>
           <div><span class="muted">CPA</span><strong>${formatCurrency(campaign.cost_per_conversion, state.overview.summary.currencyCode)}</strong></div>
           <div><span class="muted">Imp Share</span><strong>${formatPercent(campaign.impression_share)}</strong></div>
         </div>
       `;
-
       button.addEventListener("click", async () => {
         state.loading = true;
         render();
         try {
           await loadCampaign(campaign.campaign_id);
+          state.activeView = "campaigns";
+          setViewHash("campaigns");
         } finally {
           state.loading = false;
           render();
         }
       });
-
-      list.append(button);
+      grid.append(button);
     });
 
-    section.append(list);
+    section.append(grid);
     return section;
   }
 
-  function createSelectedCampaignSection() {
-    const section = createSection(
-      "summary",
-      "Selected Campaign",
-      state.campaignDetail ? `${state.campaignDetail.campaignName} with metrics, wasted spend, optimization groups, and detailed targeting views.` : "Select a campaign to start."
-    );
+  function createDashboardView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
+    wrap.append(createHero(), createSummaryStrip(), createCampaignGrid());
 
-    if (!state.campaignDetail) {
-      const empty = document.createElement("p");
-      empty.className = "muted";
-      empty.textContent = "No campaign selected.";
-      section.append(empty);
-      return section;
+    if (state.campaignDetail) {
+      const trends = createSection("dashboard-trends", "Performance Trends", "Current selected campaign trends.");
+      const chartGrid = document.createElement("div");
+      chartGrid.className = "chart-grid";
+      chartGrid.append(
+        MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "impressions", label: "Impressions" }),
+        MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "clicks", label: "Clicks" }),
+        MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "conversions", label: "Conversions" }),
+        MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "cost", label: "Spend" })
+      );
+      trends.append(chartGrid);
+      wrap.append(trends);
     }
 
-    const stats = document.createElement("div");
-    stats.className = "mini-summary-grid";
-    stats.append(
+    return wrap;
+  }
+
+  function createCampaignsView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
+    wrap.append(createCampaignGrid());
+
+    if (!state.campaignDetail) {
+      const empty = createSection("campaign-empty", "Campaign Detail", "Select a campaign to load detailed data.");
+      wrap.append(empty);
+      return wrap;
+    }
+
+    const detail = createSection("campaign-detail", "Campaign Detail", `${state.campaignDetail.campaignName} full data view.`);
+    const mini = document.createElement("div");
+    mini.className = "mini-summary-grid";
+    mini.append(
       createMetricCard("Spend", formatCurrency(state.campaignDetail.metrics.totalSpend, state.campaignDetail.account?.currencyCode || "INR"), `${state.campaignDetail.metrics.impressions} impressions`),
       createMetricCard("Conversions", Number(state.campaignDetail.metrics.totalConversions || 0).toFixed(2), `${state.campaignDetail.metrics.clicks} clicks`),
       createMetricCard("CPA", formatCurrency(state.campaignDetail.metrics.cpa, state.campaignDetail.account?.currencyCode || "INR"), `CTR ${formatPercent(state.campaignDetail.metrics.ctr)}`),
-      createMetricCard("Wasted Spend", formatCurrency(state.campaignDetail.estimatedWastedSpend?.total, state.campaignDetail.account?.currencyCode || "INR"), `${state.filters.start} to ${state.filters.end}`)
+      createMetricCard("Waste", formatCurrency(state.campaignDetail.estimatedWastedSpend?.total, state.campaignDetail.account?.currencyCode || "INR"), `${state.filters.start} to ${state.filters.end}`)
     );
+    detail.append(mini);
 
-    const narrative = document.createElement("article");
-    narrative.className = "card";
-    narrative.innerHTML = `
-      <h4>Executive Summary</h4>
-      <p>${state.campaignDetail.aiNarrative || "AI summary unavailable. Deterministic recommendations below are still valid."}</p>
-    `;
-
-    const chartGrid = document.createElement("div");
-    chartGrid.className = "chart-grid";
-    chartGrid.append(
-      MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "impressions", label: "Impressions" }),
-      MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "clicks", label: "Clicks" }),
-      MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "conversions", label: "Conversions" }),
-      MetricTrendChart({ series: state.campaignDetail.trendSeries, metricKey: "cost", label: "Spend" })
-    );
-
-    section.append(stats, narrative, chartGrid);
-    return section;
-  }
-
-  function createInsightsSection() {
-    const section = createSection("insights", "Detector Findings", "These are the raw detector signals that triggered the optimization engine.");
-    const grid = document.createElement("div");
-    grid.className = "insight-grid";
-
-    const insights = state.campaignDetail?.insights || [];
-    if (!insights.length) {
-      const empty = document.createElement("p");
-      empty.className = "muted";
-      empty.textContent = "No detector findings available.";
-      section.append(empty);
-      return section;
-    }
-
-    insights.forEach((insight) => {
-      grid.append(
+    const insightsSection = createSection("detectors", "Detector Findings", "Raw detector findings used as analysis evidence.");
+    const insightGrid = document.createElement("div");
+    insightGrid.className = "insight-grid";
+    (state.campaignDetail.insights || []).forEach((insight) => {
+      insightGrid.append(
         InsightDetailPanel({
           insight,
           onApply: () => applyInsight(insight),
@@ -315,25 +375,154 @@ export function InsightsPage(root) {
         })
       );
     });
+    if (!(state.campaignDetail.insights || []).length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No detector findings.";
+      insightsSection.append(empty);
+    } else {
+      insightsSection.append(insightGrid);
+    }
 
-    section.append(grid);
-    return section;
+    const breakdowns = state.campaignDetail.breakdowns || {};
+    const currency = state.campaignDetail.account?.currencyCode || "INR";
+    const tables = createSection("campaign-tables", "Campaign Breakdown Tables", "Keyword, search term, device, location and hour level views.");
+    const grid = document.createElement("div");
+    grid.className = "data-grid";
+    grid.append(
+      createTableCard(
+        "Keywords",
+        [
+          { label: "Keyword", key: "keyword" },
+          { label: "Spend", key: "cost", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "CPA", key: "cpa", format: "currency" },
+          { label: "QS", key: "quality_score", format: "number", digits: 1 }
+        ],
+        (breakdowns.keywords || []).slice(0, 15),
+        currency
+      ),
+      createTableCard(
+        "Search Terms",
+        [
+          { label: "Search Term", key: "search_term" },
+          { label: "Spend", key: "spend", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "CPA", key: "cpa", format: "currency" }
+        ],
+        (breakdowns.searchTerms || []).slice(0, 15),
+        currency
+      ),
+      createTableCard(
+        "Devices",
+        [
+          { label: "Device", key: "device" },
+          { label: "Spend", key: "spend", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "CPA", key: "cpa", format: "currency" }
+        ],
+        breakdowns.devices || [],
+        currency
+      ),
+      createTableCard(
+        "Locations",
+        [
+          { label: "Location", key: "location" },
+          { label: "Spend", key: "spend", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "CPA", key: "cpa", format: "currency" }
+        ],
+        (breakdowns.locations || []).slice(0, 10),
+        currency
+      ),
+      createTableCard(
+        "Hours",
+        [
+          { label: "Hour", key: "hour_of_day" },
+          { label: "Spend", key: "spend", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "CPA", key: "cpa", format: "currency" }
+        ],
+        (breakdowns.hours || []).slice(0, 24),
+        currency
+      )
+    );
+    tables.append(grid);
+
+    wrap.append(detail, insightsSection, tables);
+    return wrap;
   }
 
-  function createGroupedRecommendationsSection() {
-    const section = createSection("recommendations", "Optimization Actions", "Rules now output concrete, calculated actions grouped by optimization theme.");
-    const groups = state.campaignDetail?.groupedRecommendations || {};
-    const currencyCode = state.campaignDetail?.account?.currencyCode || "INR";
+  function createWasteView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
+    const section = createSection(
+      "waste",
+      "Waste Detection Engine",
+      "Entity-level waste detection sorted by estimated wasted spend."
+    );
+    const detections = state.campaignDetail?.wasteDetections || state.overview?.wasteDetections || [];
+    const currency = state.campaignDetail?.account?.currencyCode || state.overview?.summary?.currencyCode || "INR";
 
-    const order = [
+    section.append(
+      createMetricCard(
+        "Estimated Wasted Spend",
+        formatCurrency(state.campaignDetail?.estimatedWastedSpend?.total ?? state.overview?.estimatedWastedSpend?.total, currency),
+        `${state.filters.start} to ${state.filters.end}`
+      )
+    );
+
+    section.append(
+      createTableCard(
+        "Waste Flags",
+        [
+          { label: "Entity", key: "entity_type" },
+          { label: "Campaign", key: "campaign" },
+          { label: "Item", key: "item_label" },
+          { label: "Spend", key: "spend", format: "currency" },
+          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
+          { label: "Estimated Waste", key: "estimated_wasted_spend", format: "currency" },
+          { label: "Action", key: "recommended_action" },
+          { label: "Priority", key: "priority_score", format: "number", digits: 0 },
+          { label: "Rule", key: "rule_id" }
+        ],
+        detections.map((item) => ({
+          ...item,
+          item_label:
+            item.keyword ||
+            item.search_term ||
+            item.device ||
+            item.location ||
+            (item.hour_of_day !== undefined ? `${String(item.hour_of_day).padStart(2, "0")}:00` : "-")
+        })),
+        currency
+      )
+    );
+
+    wrap.append(section);
+    return wrap;
+  }
+
+  function createRecommendationsView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
+
+    const section = createSection(
+      "optimization",
+      "Optimization Actions",
+      "Grouped deterministic recommendations with calculated spend and CPA impact."
+    );
+
+    const groups = state.campaignDetail?.groupedRecommendations || state.overview?.optimizationGroups || {};
+    const currency = state.campaignDetail?.account?.currencyCode || state.overview?.summary?.currencyCode || "INR";
+
+    [
       ["criticalActions", "Critical Actions"],
       ["budgetOptimization", "Budget Optimization"],
       ["keywordOptimization", "Keyword Optimization"],
       ["targetingOptimization", "Targeting Optimization"],
       ["scalingOpportunities", "Scaling Opportunities"]
-    ];
-
-    order.forEach(([key, label]) => {
+    ].forEach(([key, label]) => {
       const items = groups[key] || [];
       const block = document.createElement("div");
       block.className = "group-block";
@@ -347,151 +536,151 @@ export function InsightsPage(root) {
       } else {
         const stack = document.createElement("div");
         stack.className = "list-stack";
-        items.forEach((recommendation) => {
-          stack.append(RecommendationCard({ recommendation: { ...recommendation, currencyCode } }));
+        items.forEach((item) => {
+          stack.append(RecommendationCard({ recommendation: { ...item, currencyCode: currency } }));
         });
         block.append(stack);
       }
-
       section.append(block);
     });
 
-    return section;
+    wrap.append(section);
+    return wrap;
   }
 
-  function createBreakdownSection() {
-    const section = createSection("campaign-data", "Campaign Data", "Detailed breakdowns to inspect exact keywords, search terms, devices, locations, and hours behind each action.");
+  function createToolkitView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
 
-    if (!state.campaignDetail) {
-      const empty = document.createElement("p");
-      empty.className = "muted";
-      empty.textContent = "No campaign data available.";
-      section.append(empty);
-      return section;
-    }
+    const clientSection = createSection("toolkit-client", "Client Framework", "Reusable setup captured from your Google Ads master toolkit.");
+    const clientGrid = document.createElement("div");
+    clientGrid.className = "mini-summary-grid";
+    clientGrid.append(
+      createMetricCard("Client", state.clientInfo.client_name || "-", state.clientInfo.industry || "Industry not set"),
+      createMetricCard("Manager", state.clientInfo.account_manager || "-", `Budget ${state.clientInfo.monthly_budget ? formatCurrency(state.clientInfo.monthly_budget, "INR") : "-"}`),
+      createMetricCard("Objective", objectiveSheets.find((item) => item.key === state.filters.objective)?.title || "-", `Sheet ${state.overview?.objectiveProfile?.sheet || "-"}`),
+      createMetricCard("Date", new Date().toISOString().slice(0, 10), "Toolkit baseline")
+    );
+    clientSection.append(clientGrid);
 
-    const breakdowns = state.campaignDetail.breakdowns || {};
-    const currencyCode = state.campaignDetail.account?.currencyCode || "INR";
-    const grid = document.createElement("div");
-    grid.className = "data-grid";
+    const objectiveSection = createSection("toolkit-objectives", "Objective Sheets", "Switch objective to apply objective-specific optimization thresholds.");
+    const objectiveGrid = document.createElement("div");
+    objectiveGrid.className = "objective-grid";
+    objectiveSheets.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = `card objective-card ${state.filters.objective === item.key ? "objective-card-active" : ""}`;
+      card.innerHTML = `
+        <h4>${item.icon}</h4>
+        <strong>${item.title}</strong>
+        <p class="muted">${item.description}</p>
+        <p class="small-note">Sheet: ${item.sheet}</p>
+      `;
+      card.addEventListener("click", async () => {
+        state.filters = { ...state.filters, objective: item.key };
+        await applyFilters();
+      });
+      objectiveGrid.append(card);
+    });
+    objectiveSection.append(objectiveGrid);
 
-    grid.append(
+    const limitsSection = createSection("toolkit-limits", "Google Ads Limits Reference", "Operational guardrails for ad construction and hygiene checks.");
+    limitsSection.append(
       createTableCard(
-        "Keywords",
+        "Quick Reference",
         [
-          { label: "Keyword", key: "keyword" },
-          { label: "Spend", key: "cost", format: "currency" },
-          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
-          { label: "CPA", key: "cpa", format: "currency" },
-          { label: "QS", key: "quality_score", format: "number", digits: 1 }
+          { label: "Element", key: "element" },
+          { label: "Min", key: "min" },
+          { label: "Recommended", key: "recommended" },
+          { label: "Max", key: "max" },
+          { label: "Character Limit", key: "character_limit" },
+          { label: "Pro Tip", key: "pro_tip" }
         ],
-        (breakdowns.keywords || []).slice(0, 12),
-        currencyCode
-      ),
-      createTableCard(
-        "Search Terms",
-        [
-          { label: "Search Term", key: "search_term" },
-          { label: "Spend", key: "spend", format: "currency" },
-          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
-          { label: "CPA", key: "cpa", format: "currency" }
-        ],
-        (breakdowns.searchTerms || []).slice(0, 12),
-        currencyCode
-      ),
-      createTableCard(
-        "Devices",
-        [
-          { label: "Device", key: "device" },
-          { label: "Spend", key: "spend", format: "currency" },
-          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
-          { label: "CPA", key: "cpa", format: "currency" }
-        ],
-        breakdowns.devices || [],
-        currencyCode
-      ),
-      createTableCard(
-        "Locations",
-        [
-          { label: "Location", key: "location" },
-          { label: "Spend", key: "spend", format: "currency" },
-          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
-          { label: "CPA", key: "cpa", format: "currency" }
-        ],
-        (breakdowns.locations || []).slice(0, 10),
-        currencyCode
-      ),
-      createTableCard(
-        "Hours",
-        [
-          { label: "Hour", key: "hour_of_day" },
-          { label: "Spend", key: "spend", format: "currency" },
-          { label: "Conversions", key: "conversions", format: "number", digits: 2 },
-          { label: "CPA", key: "cpa", format: "currency" }
-        ],
-        (breakdowns.hours || []).slice(0, 12),
-        currencyCode
+        limitsReference
       )
     );
 
-    section.append(grid);
-    return section;
+    wrap.append(clientSection, objectiveSection, limitsSection);
+    return wrap;
   }
 
-  function createAiSection() {
-    const section = createSection("ai-engine", "AI Engine", "AI is summary-only. Recommendations come from deterministic rules and calculated thresholds.");
-    const grid = document.createElement("div");
-    grid.className = "ai-grid";
+  function createReportsView() {
+    const wrap = document.createElement("div");
+    wrap.className = "page-block";
+    const section = createSection(
+      "reports",
+      "Reports and QA",
+      "Validate output quality and export client-ready reports."
+    );
 
-    const usage = document.createElement("article");
-    usage.className = "card";
-    usage.innerHTML = `
-      <h4>How AI is used</h4>
-      <ul class="stack-list">
-        ${(state.campaignDetail?.ai?.systems || state.overview?.ai?.systems || []).map((item) => `<li>${item}</li>`).join("")}
-      </ul>
-      <p class="muted">${state.campaignDetail?.ai?.summary || state.overview?.ai?.summary || ""}</p>
-    `;
-
-    const review = document.createElement("article");
-    review.className = "card";
-    review.innerHTML = state.recommendationDetail ? `
-      <h4>Selected Detector Context</h4>
-      <p>${state.recommendationDetail.estimatedImpact?.summary || "No additional explanation available."}</p>
-      <pre class="json-preview">${JSON.stringify(state.recommendationDetail.estimatedImpact?.metricSnapshot || {}, null, 2)}</pre>
-    ` : `
-      <h4>Selected Detector Context</h4>
-      <p class="muted">Open any detector finding to inspect the exact metric snapshot behind it.</p>
-    `;
-
-    grid.append(usage, review);
-    section.append(grid);
-    return section;
-  }
-
-  function createReportsSection() {
-    const section = createSection("reports", "Reports", "Export the selected date range as a client PDF with waste, trends, and prioritized actions.");
     const card = document.createElement("article");
     card.className = "card report-card";
     card.innerHTML = `
-      <h4>Client PDF Report</h4>
-      <p>Includes spend, conversions, CPA, estimated wasted spend, top validated actions, and the executive summary.</p>
+      <h4>Client PDF</h4>
+      <p>Exports current objective, date range, spend, waste, prioritized actions, and executive summary narrative.</p>
       <a class="button button-primary" href="${insightsApi.getReportUrl(state.filters)}" target="_blank" rel="noreferrer">Download PDF</a>
     `;
-    section.append(card);
-    return section;
+
+    const qa = document.createElement("article");
+    qa.className = "card";
+    qa.innerHTML = `
+      <h4>Output Validation Snapshot</h4>
+      <p>Waste engine validations marked true: ${(state.campaignDetail?.wasteDetections || state.overview?.wasteDetections || []).filter((item) => item.rule_validated).length}</p>
+      <p class="muted">AI usage: summary-only mode. Recommendation source: deterministic rules.</p>
+      <pre class="json-preview">${JSON.stringify(state.recommendationDetail?.estimatedImpact || {}, null, 2)}</pre>
+    `;
+
+    section.append(card, qa);
+    wrap.append(section);
+    return wrap;
+  }
+
+  function renderActiveView(content) {
+    if (state.activeView === "campaigns") {
+      content.append(createCampaignsView());
+      return;
+    }
+
+    if (state.activeView === "waste") {
+      content.append(createWasteView());
+      return;
+    }
+
+    if (state.activeView === "recommendations") {
+      content.append(createRecommendationsView());
+      return;
+    }
+
+    if (state.activeView === "toolkit") {
+      content.append(createToolkitView());
+      return;
+    }
+
+    if (state.activeView === "reports") {
+      content.append(createReportsView());
+      return;
+    }
+
+    content.append(createDashboardView());
   }
 
   function render() {
     root.replaceChildren();
-
     const shell = document.createElement("main");
     shell.className = "insights-shell";
+
     shell.append(
       FiltersBar({
         filters: state.filters,
         overview: state.overview,
         campaignDetail: state.campaignDetail,
+        activeView: state.activeView,
+        clientInfo: state.clientInfo,
+        onClientInfoChange,
+        onNavigate: (view) => {
+          state.activeView = view;
+          setViewHash(view);
+          render();
+        },
         onChange: (filters) => {
           state.filters = filters;
           render();
@@ -521,32 +710,22 @@ export function InsightsPage(root) {
     }
 
     if (state.overview) {
-      const summaryStrip = document.createElement("section");
-      summaryStrip.className = "summary-strip";
-      summaryStrip.append(
-        createMetricCard("Total Spend", formatCurrency(state.overview.summary.totalSpend, state.overview.summary.currencyCode), `${state.overview.startDate} to ${state.overview.endDate}`),
-        createMetricCard("Conversions", state.overview.summary.totalConversions.toFixed(2), `Avg CPA ${formatCurrency(state.overview.summary.avgCpa, state.overview.summary.currencyCode)}`),
-        createMetricCard("Avg CTR", formatPercent(state.overview.summary.avgCtr), `Impression share ${formatPercent(state.overview.summary.avgImpressionShare)}`),
-        createMetricCard("Estimated Waste", formatCurrency(state.overview.estimatedWastedSpend?.total, state.overview.summary.currencyCode), `${state.overview.recentInsights.length} findings`)
-      );
-
-      content.append(
-        createHeader(),
-        summaryStrip,
-        createCampaignSection(),
-        createSelectedCampaignSection(),
-        createInsightsSection(),
-        createGroupedRecommendationsSection(),
-        createBreakdownSection(),
-        createAiSection(),
-        createReportsSection()
-      );
+      renderActiveView(content);
     }
 
     shell.append(content);
     root.append(shell);
   }
 
+  if (!hashHandlerAttached) {
+    window.addEventListener("hashchange", () => {
+      state.activeView = getViewFromHash();
+      render();
+    });
+    hashHandlerAttached = true;
+  }
+
+  setViewHash(state.activeView);
   loadOverview();
   render();
 }

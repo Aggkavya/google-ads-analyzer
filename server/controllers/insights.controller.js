@@ -5,6 +5,7 @@ const campaignMetricsModel = require("../models/campaignMetrics.model");
 const gaService = require("../services/ga.service");
 const { insightRunsTotal } = require("../services/monitoring.service");
 const { googleAds } = require("../config/env");
+const objectiveProfiles = require("../config/objectives.config.json");
 
 function toNumber(value, fallback = 0) {
   const parsed = Number(value);
@@ -59,6 +60,28 @@ function buildFallbackAccount(customerId) {
   };
 }
 
+function normalizeObjective(value) {
+  if (!value) {
+    return "sales_conversions";
+  }
+
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^\w]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function resolveObjectiveProfile(value) {
+  const key = normalizeObjective(value);
+  const fallbackKey = objectiveProfiles[key] ? key : "sales_conversions";
+
+  return {
+    key: fallbackKey,
+    ...objectiveProfiles[fallbackKey]
+  };
+}
+
 function filterContextByCampaign(context, campaignId) {
   const id = String(campaignId);
 
@@ -81,10 +104,12 @@ class InsightsController {
       const startDate = req.query.start;
       const endDate = req.query.end;
       const granularity = req.query.granularity || "campaign";
+      const objectiveProfile = resolveObjectiveProfile(req.query.objective);
 
       const result = await insightsEngine.runAll(resolvedCustomerId, {
         startDate,
-        endDate
+        endDate,
+        configOverrides: objectiveProfile.thresholds
       });
       insightRunsTotal.inc();
 
@@ -116,6 +141,7 @@ class InsightsController {
         granularity,
         summary,
         recentInsights,
+        objectiveProfile,
         campaigns: result.metrics.campaigns,
         estimatedWastedSpend: optimizationPlan.estimatedWastedSpend,
         wasteDetections: optimizationPlan.wasteDetections,
@@ -136,10 +162,12 @@ class InsightsController {
       const { campaignId } = req.params;
       const startDate = req.query.start;
       const endDate = req.query.end;
+      const objectiveProfile = resolveObjectiveProfile(req.query.objective);
 
       const engineResult = await insightsEngine.runAll(resolvedCustomerId, {
         startDate,
-        endDate
+        endDate,
+        configOverrides: objectiveProfile.thresholds
       });
 
       const [account, googleRecommendations] = await Promise.all([
@@ -181,6 +209,7 @@ class InsightsController {
         },
         trendSeries: groupTrend(campaignRows),
         insights,
+        objectiveProfile,
         recommendations: optimizationPlan.all,
         wasteDetections: optimizationPlan.wasteDetections,
         groupedRecommendations: optimizationPlan.grouped,
@@ -200,10 +229,14 @@ class InsightsController {
       const customerId = req.query.customerId;
       const resolvedCustomerId = customerId || googleAds.customerId;
       const campaignId = req.query.campaignId;
+      const objectiveProfile = resolveObjectiveProfile(req.query.objective);
       const result = await insightsEngine.runAll(resolvedCustomerId, {
         startDate: req.query.start,
         endDate: req.query.end,
-        configOverrides: req.body || {}
+        configOverrides: {
+          ...objectiveProfile.thresholds,
+          ...(req.body || {})
+        }
       });
 
       const filteredInsights = campaignId
@@ -216,6 +249,7 @@ class InsightsController {
 
       res.json({
         range: result.range,
+        objectiveProfile,
         insights: filteredInsights,
         recommendations: optimizationPlan
       });
@@ -252,7 +286,8 @@ class InsightsController {
         query: {
           customerId: req.query.customerId,
           start: req.query.start,
-          end: req.query.end
+          end: req.query.end,
+          objective: req.query.objective
         },
         headers: req.headers
       };
@@ -276,7 +311,8 @@ class InsightsController {
             query: {
               customerId: req.query.customerId,
               start: overviewResult.startDate,
-              end: overviewResult.endDate
+              end: overviewResult.endDate,
+              objective: req.query.objective
             },
             headers: req.headers
           },

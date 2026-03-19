@@ -1,0 +1,62 @@
+{
+  "sales_conversions": {
+    "label": "Sales / Conversions",
+    "sheet": "Sales-Conversions",
+    "description": "Drive purchases, bookings, and form conversions with strict efficiency control.",
+    "thresholds": {
+      "target_cpa_default": 60.0,
+      "high_spend_keyword_min": 500.0,
+      "wasted_spend_min": 1000.0
+    }
+  },
+  "lead_generation": {
+    "label": "Lead Generation",
+    "sheet": "Lead Generation",
+    "description": "Collect qualified leads from forms, calls, and messaging.",
+    "thresholds": {
+      "target_cpa_default": 80.0,
+      "high_spend_keyword_min": 600.0,
+      "wasted_spend_min": 1200.0
+    }
+  },
+  "website_traffic": {
+    "label": "Website Traffic",
+    "sheet": "Website Traffic",
+    "description": "Maximize qualified site sessions while controlling low-intent traffic waste.",
+    "thresholds": {
+      "target_cpa_default": 140.0,
+      "high_spend_keyword_min": 800.0,
+      "wasted_spend_min": 1400.0
+    }
+  },
+  "brand_awareness": {
+    "label": "Brand Awareness",
+    "sheet": "Brand Awareness",
+    "description": "Improve reach and share without overpaying for weak placements.",
+    "thresholds": {
+      "target_cpa_default": 180.0,
+      "high_spend_keyword_min": 900.0,
+      "wasted_spend_min": 1600.0
+    }
+  },
+  "app_promotion": {
+    "label": "App Promotion",
+    "sheet": "App Promotion",
+    "description": "Drive installs and in-app events with segment-level waste suppression.",
+    "thresholds": {
+      "target_cpa_default": 90.0,
+      "high_spend_keyword_min": 700.0,
+      "wasted_spend_min": 1400.0
+    }
+  },
+  "local_store": {
+    "label": "Local Store Visits",
+    "sheet": "Local Store",
+    "description": "Maximize local visits, calls, and direction actions around store locations.",
+    "thresholds": {
+      "target_cpa_default": 110.0,
+      "high_spend_keyword_min": 600.0,
+      "wasted_spend_min": 1300.0
+    }
+  }
+}

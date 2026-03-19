@@ -146,9 +146,11 @@ function computePriorityScore({ estimatedWastedSpend = 0, cpaGap = 0, conversion
   return round(Number(estimatedWastedSpend || 0) + Number(cpaGap || 0) + Number(conversionLoss || 0));
 }
 
-function createWasteResult(base, scoring) {
+function createWasteResult(base, scoring, ruleId) {
   return {
     ...base,
+    rule_id: ruleId,
+    rule_validated: true,
     spend: round(base.spend),
     conversions: round(base.conversions, 2),
     estimated_wasted_spend: round(base.estimated_wasted_spend),
@@ -190,7 +192,8 @@ class WasteDetectionEngine {
               estimatedWastedSpend: row.spend,
               cpaGap: targetCpa,
               conversionLoss: row.spend / Math.max(targetCpa, 1)
-            }
+            },
+            "RULE_1_HIGH_SPEND_NO_CONVERSION_KEYWORD"
           )
         );
       });
@@ -215,7 +218,8 @@ class WasteDetectionEngine {
               estimatedWastedSpend: row.spend,
               cpaGap: targetCpa,
               conversionLoss: row.spend / Math.max(targetCpa, 1)
-            }
+            },
+            "RULE_1_HIGH_SPEND_NO_CONVERSION_SEARCH_TERM"
           )
         );
       });
@@ -240,7 +244,8 @@ class WasteDetectionEngine {
               estimatedWastedSpend: estimatedWaste,
               cpaGap: Math.max(Number(campaign.cost_per_conversion || 0) - targetCpa, 0) * Math.max(Number(campaign.conversions || 0), 1),
               conversionLoss: Math.max(Number(campaign.cost || 0) / Math.max(targetCpa, 1) - Number(campaign.conversions || 0), 0) * targetCpa
-            }
+            },
+            "RULE_2_HIGH_CPA_CAMPAIGN"
           )
         );
       });
@@ -269,7 +274,8 @@ class WasteDetectionEngine {
             estimatedWastedSpend: estimatedWaste,
             cpaGap: Math.max(row.cpa - campaign.cost_per_conversion, 0) * Math.max(row.conversions, 1),
             conversionLoss: row.spend / Math.max(targetCpa, 1)
-          }
+          },
+          "RULE_3_DEVICE_WASTE"
         )
       );
     });
@@ -298,7 +304,8 @@ class WasteDetectionEngine {
             estimatedWastedSpend: estimatedWaste,
             cpaGap: Math.max(row.cpa - campaign.cost_per_conversion, 0) * Math.max(row.conversions, 1),
             conversionLoss: row.spend / Math.max(targetCpa, 1)
-          }
+          },
+          "RULE_4_LOCATION_WASTE"
         )
       );
     });
@@ -323,7 +330,8 @@ class WasteDetectionEngine {
               estimatedWastedSpend: row.spend,
               cpaGap: targetCpa,
               conversionLoss: row.spend / Math.max(targetCpa, 1)
-            }
+            },
+            "RULE_5_TIME_OF_DAY_WASTE"
           )
         );
       });

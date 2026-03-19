@@ -21,6 +21,9 @@ class ReportService {
     doc.fillColor("#1f2a1f").font("Helvetica-Bold").fontSize(22).text("Client Ads Performance Report", 48, 34);
     doc.font("Helvetica").fontSize(11).fillColor("#526052").text(`Customer ${overview.customerId}`, 48, 68);
     doc.text(`Date range ${overview.startDate} to ${overview.endDate}`, 48, 84);
+    if (overview.objectiveProfile?.label) {
+      doc.text(`Objective ${overview.objectiveProfile.label} (${overview.objectiveProfile.sheet})`, 48, 100);
+    }
     doc.moveDown(4);
 
     doc.font("Helvetica-Bold").fontSize(14).fillColor("#1f2a1f").text("Performance Snapshot");

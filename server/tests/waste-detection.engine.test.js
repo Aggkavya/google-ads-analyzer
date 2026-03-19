@@ -82,6 +82,12 @@ test("waste detection engine returns actionable waste items sorted by estimated 
   assert.match(byType.device.recommended_action, /Reduce bids on Mobile/);
   assert.match(byType.location.recommended_action, /Reduce bids or exclude Delhi/);
   assert.match(byType.time.recommended_action, /Pause ads during 02:00-02:59/);
+  assert.equal(byType.keyword.rule_id, "RULE_1_HIGH_SPEND_NO_CONVERSION_KEYWORD");
+  assert.equal(byType.search_term.rule_id, "RULE_1_HIGH_SPEND_NO_CONVERSION_SEARCH_TERM");
+  assert.equal(byType.device.rule_id, "RULE_3_DEVICE_WASTE");
+  assert.equal(byType.location.rule_id, "RULE_4_LOCATION_WASTE");
+  assert.equal(byType.time.rule_id, "RULE_5_TIME_OF_DAY_WASTE");
+  assert.ok(results.every((item) => item.rule_validated));
 
   for (let index = 1; index < results.length; index += 1) {
     assert.ok(results[index - 1].estimated_wasted_spend >= results[index].estimated_wasted_spend);
